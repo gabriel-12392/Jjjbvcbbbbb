@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>School Cloud Mobile</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root { --blue: #2563eb; --green: #10b981; --red: #ef4444; --bg: #f8fafc; --card: #ffffff; }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        body { background: var(--bg); color: #1e293b; padding: env(safe-area-inset-top) 10px env(safe-area-inset-bottom) 10px; min-height: 100vh; }
+        
+        .container { width: 100%; max-width: 100%; background: var(--card); padding: 20px; border-radius: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); margin-top: 10px; }
+        .hidden { display: none !important; }
+
+        h2 { font-size: 22px; text-align: center; margin-bottom: 20px; color: var(--blue); font-weight: 800; }
+        
+        input, select, button, textarea { width: 100%; padding: 14px; margin: 8px 0; border-radius: 14px; border: 1.5px solid #e2e8f0; font-size: 16px; outline: none; transition: 0.2s; -webkit-appearance: none; }
+        input:focus { border-color: var(--blue); background: #fff; }
+        
+        button { background: var(--blue); color: white; border: none; font-weight: 700; cursor: pointer; }
+        button:active { transform: scale(0.96); opacity: 0.9; }
+        
+        /* საგნების ბადე მობილურისთვის */
+        .subjects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 15px; }
+        .sub-btn { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 15px 5px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .sub-btn span:first-child { font-size: 24px; }
+        .sub-btn span:last-child { font-size: 13px; font-weight: 600; }
+
+        /* ბავშვების ჩამონათვალი */
+        .child-nav { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        .child-tab { padding: 10px 18px; background: #fff; border: 1.5px solid #e2e8f0; border-radius: 50px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+        .child-tab.active { background: var(--blue); color: white; border-color: var(--blue); }
+        
+        /* ნიშნების ბარათი */
+        .data-card { margin-top: 20px; padding: 15px; background: #f8fafc; border-radius: 20px; border: 1.5px solid #e2e8f0; }
+        .hw-box { background: #fffbeb; color: #92400e; padding: 14px; border-radius: 14px; border: 1px solid #fef3c7; margin: 12px 0; font-size: 14px; }
+        
+        /* მასწავლებლის სია */
+        .teacher-row { display: flex; align-items: center; justify-content: space-between; padding: 12px; background: #fff; border-radius: 14px; margin-bottom: 8px; border: 1px solid #f1f5f9; }
+        .teacher-row span { font-size: 14px; font-weight: 500; max-width: 60%; }
+        .teacher-row div { display: flex; gap: 8px; align-items: center; }
+        .mark-input { width: 45px !important; padding: 8px !important; margin: 0 !important; text-align: center; }
+        
+        .exit-btn { background: #fee2e2; color: var(--red); margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div id="auth-ui" class="container">
+    <h2>🏫 School Cloud</h2>
+    <div id="login-form">
+        <input type="number" id="l-id" placeholder="პირადი ნომერი" inputmode="numeric">
+        <input type="password" id="l-pass" placeholder="პაროლი">
+        <button onclick="handleLogin()">შესვლა</button>
+        <div style="text-align:center; margin-top:20px; font-size: 14px;">
+            <span onclick="showPin('reg')" style="color: var(--blue); font-weight: 600;">რეგისტრაცია</span> 
+            <span style="margin: 0 10px; color: #cbd5e1;">|</span>
+            <span onclick="showPin('admin')" style="color: #64748b;">მასწავლებელი</span>
+        </div>
+    </div>
+
+    <div id="pin-ui" class="hidden">
+        <p id="pin-text" style="text-align:center; margin-bottom: 15px; font-weight: 600;"></p>
+        <input type="password" id="pin-input" placeholder="კოდი" inputmode="numeric">
+        <button onclick="verifyPin()">დადასტურება</button>
+        <button style="background:#94a3b8;" onclick="showLogin()">უკან</button>
+    </div>
+
+    <div id="reg-form" class="hidden">
+        <input type="text" id="r-st-name" placeholder="ბავშვის სახელი და გვარი">
+        <input type="number" id="r-st-id" placeholder="ბავშვის პირადი ნომერი" inputmode="numeric">
+        <input type="password" id="r-pass" placeholder="პაროლი">
+        <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
+        <input type="text" id="r-p-name" placeholder="მშობლის სახელი და გვარი">
+        <input type="number" id="r-p-id" placeholder="მშობლის პირადი ნომერი" inputmode="numeric">
+        <input type="tel" id="r-p-phone" placeholder="მობილური" inputmode="tel">
+        <button onclick="handleRegister()" style="background:var(--green)">რეგისტრაცია</button>
+    </div>
+</div>
+
+<div id="main-ui" class="container hidden">
+    <h3 id="welcome-msg" style="font-size: 18px; margin-bottom: 10px;"></h3>
+    <div id="tabs-area" class="child-nav"></div>
+    <div class="subjects-grid" id="subjects-grid"></div>
+    
+    <div id="data-view" class="hidden data-card">
+        <h4 id="active-sub-title" style="color: var(--blue); margin-bottom: 10px;"></h4>
+        <input type="date" id="target-date" onchange="loadJournalData()">
+        <div id="hw-box" class="hw-box hidden"></div>
+        <div id="mark-box" style="text-align:center; font-weight:bold;"></div>
+    </div>
+    <button class="exit-btn" onclick="location.reload()">გასვლა</button>
+</div>
+
+<div id="teacher-ui" class="container hidden">
+    <h3>👨‍🏫 ჟურნალი</h3>
+    <select id="adm-sub"></select>
+    <input type="date" id="adm-date">
+    <button onclick="loadTeacherTable()">სიის ნახვა</button>
+    <div id="teacher-work-area" class="hidden">
+        <div id="t-list" style="margin: 15px 0;"></div>
+        <textarea id="adm-hw" placeholder="დავალება..." rows="3"></textarea>
+        <button onclick="saveAllMarks()" style="background:var(--green)">შენახვა</button>
+    </div>
+    <button class="exit-btn" onclick="location.reload()">უკან</button>
+</div>
+
+<script>
+    // ⚠️ ჩასვი შენი Supabase მონაცემები
+    const _supabase = supabase.createClient('https://lzhbxjabyamqzyyjymmg.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6aGJ4amFieWFtcXp5eWp5bW1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk3NzIzMjUsImV4cCI6MjA4NTM0ODMyNX0.GXTHQZEkYF32qJUDIdyBCkklsPntt3EjMuyDzdO97MQ');
+
+    const schoolSubjects = [
+        {n: "ქართული", i: "📚"}, {n: "მათემატიკა", i: "🔢"}, {n: "ბუნება", i: "🌿"}, 
+        {n: "ინგლისური", i: "🇬🇧"}, {n: "ისტორია", i: "🏛️"}, {n: "გეოგრაფია", i: "🌍"},
+        {n: "ფიზიკა", i: "🧪"}, {n: "ქიმია", i: "⚗️"}, {n: "ბიოლოგია", i: "🧬"},
+        {n: "ხელოვნება", i: "🎨"}, {n: "მუსიკა", i: "🎵"}, {n: "სპორტი", i: "⚽"}, {n: "ისტ", i: "💻"}
+    ];
+
+    let currentUser = null, activeStudentId = "", pinMode = "";
+
+    function showPin(m) { pinMode = m; document.getElementById('login-form').classList.add('hidden'); document.getElementById('pin-ui').classList.remove('hidden'); document.getElementById('pin-text').innerText = m === 'reg' ? "კოდი: 2010" : "კოდი: 4444"; }
+    function showLogin() { document.getElementById('login-form').classList.remove('hidden'); document.getElementById('pin-ui').classList.add('hidden'); }
+    
+    function verifyPin() { 
+        const p = document.getElementById('pin-input').value; 
+        if((pinMode==='reg' && p==='2010') || (pinMode==='admin' && p==='4444')) { 
+            if(pinMode==='reg'){ document.getElementById('pin-ui').classList.add('hidden'); document.getElementById('reg-form').classList.remove('hidden'); } 
+            else { document.getElementById('auth-ui').classList.add('hidden'); document.getElementById('teacher-ui').classList.remove('hidden'); fillTeacherSubs(); } 
+        } else alert("არასწორია!"); 
+    }
+
+    function fillTeacherSubs() { const s = document.getElementById('adm-sub'); s.innerHTML = ""; schoolSubjects.forEach(x => s.innerHTML += `<option value="${x.n}">${x.i} ${x.n}</option>`); }
+
+    async function handleRegister() {
+        const sid=document.getElementById('r-st-id').value, sn=document.getElementById('r-st-name').value, p=document.getElementById('r-pass').value, pid=document.getElementById('r-p-id').value, pn=document.getElementById('r-p-name').value, ph=document.getElementById('r-p-phone').value;
+        if(!sid || !pid || !p) return alert("შეავსეთ ველები!");
+        await _supabase.from('users').upsert({ id: pid, name: pn, pass: p, role: 'parent', phone: ph });
+        await _supabase.from('users').insert({ id: sid, name: sn, pass: p, role: 'student', parent_id: pid });
+        alert("მზადაა!"); location.reload();
+    }
+
+    async function handleLogin() {
+        const id=document.getElementById('l-id').value, pass=document.getElementById('l-pass').value;
+        const { data: u } = await _supabase.from('users').select('*').eq('id', id).eq('pass', pass).single();
+        if(u) { currentUser = u; renderApp(); } else alert("შეცდომა!");
+    }
+
+    async function renderApp() {
+        document.getElementById('auth-ui').classList.add('hidden');
+        document.getElementById('main-ui').classList.remove('hidden');
+        document.getElementById('welcome-msg').innerText = "გამარჯობა, " + currentUser.name.split(' ')[0];
+        if(currentUser.role === 'parent') {
+            const { data: k } = await _supabase.from('users').select('id, name').eq('parent_id', currentUser.id);
+            const t = document.getElementById('tabs-area');
+            k.forEach((x, i) => { 
+                const s = document.createElement('div'); s.className = 'child-tab'; s.innerText = x.name; 
+                s.onclick = () => { activeStudentId = x.id; document.querySelectorAll('.child-tab').forEach(z => z.classList.remove('active')); s.classList.add('active'); showGrid(); }; 
+                t.appendChild(s); if(i===0) s.click(); 
+            });
+        } else { activeStudentId = currentUser.id; showGrid(); }
+    }
+
+    function showGrid() { const g = document.getElementById('subjects-grid'); g.innerHTML = ""; schoolSubjects.forEach(s => g.innerHTML += `<div class="sub-btn" onclick="openSub('${s.n}')"><span>${s.i}</span><span>${s.n}</span></div>`); }
+    
+    function openSub(s) { 
+        window.activeSub = s; document.getElementById('active-sub-title').innerText = s; 
+        document.getElementById('data-view').classList.remove('hidden'); 
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        loadJournalData(); 
+    }
+
+    async function loadJournalData() {
+        const d = document.getElementById('target-date').value; if(!d) return;
+        const { data: j } = await _supabase.from('journal').select('*').eq('date', d).eq('subject', window.activeSub).eq('student_id', activeStudentId).single();
+        const m = document.getElementById('mark-box'), h = document.getElementById('hw-box');
+        if(j) { m.innerHTML = `ნიშანი: ${j.grade || '-'} | ${j.attending ? '✅' : '❌'}`; h.classList.toggle('hidden', !j.homework); h.innerText = "📖 " + (j.homework || ""); }
+        else { m.innerText = "ინფორმაცია არ მოიძებნა"; h.classList.add('hidden'); }
+    }
+
+    async function loadTeacherTable() {
+        document.getElementById('teacher-work-area').classList.remove('hidden');
+        const l = document.getElementById('t-list'); l.innerHTML = "იტვირთება...";
+        const { data: s } = await _supabase.from('users').select('id, name').eq('role', 'student');
+        l.innerHTML = ""; s.forEach(x => l.innerHTML += `<div class="teacher-row"><span>${x.name}</span><div><input type="checkbox" id="at-${x.id}" checked style="transform: scale(1.3);"> <input type="text" id="gr-${x.id}" class="mark-input" placeholder="0"></div></div>`);
+    }
+
+    async function saveAllMarks() {
+        const d = document.getElementById('adm-date').value, s = document.getElementById('adm-sub').value, h = document.getElementById('adm-hw').value;
+        if(!d) return alert("აირჩიეთ თარიღი!");
+        const { data: st } = await _supabase.from('users').select('id').eq('role', 'student');
+        const r = st.map(x => ({ date: d, subject: s, student_id: x.id, grade: document.getElementById(`gr-${x.id}`).value, attending: document.getElementById(`at-${x.id}`).checked, homework: h }));
+        await _supabase.from('journal').upsert(r); alert("შენახულია! ✅");
+    }
+</script>
+</body>
+</html>
